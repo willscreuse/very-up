@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { ScoreboardList } from '@/components/game/scoreboard-list';
 import { Button, Muted, Screen } from '@/components/ui';
@@ -17,8 +17,6 @@ export function TurnIntroScreen({ game }: { game: GameState }) {
   const player = currentPlayer(game);
   const rule = ROUNDS[game.round];
   const seconds = game.settings.turnSeconds;
-  // L'équipe a vidé le paquet à la manche précédente : elle enchaîne.
-  const continues = game.keepsTurn === true && game.round > 0;
 
   return (
     <Screen scroll>
@@ -41,14 +39,6 @@ export function TurnIntroScreen({ game }: { game: GameState }) {
         </Text>
         <Text style={styles.heroTeam}>{team.name}</Text>
       </Animated.View>
-
-      {continues && (
-        <Animated.View entering={FadeInDown.delay(150)} style={styles.bonus}>
-          <Text style={styles.bonusText}>
-            ⚡ Ton équipe a vidé le paquet : tu enchaînes avec un chrono complet !
-          </Text>
-        </Animated.View>
-      )}
 
       <Muted style={styles.center}>{rule.description}</Muted>
       <Muted style={styles.center}>
@@ -91,10 +81,4 @@ const styles = StyleSheet.create({
   heroName: { color: colors.primaryText, fontSize: font.display + 8, fontWeight: '900' },
   heroTeam: { color: colors.primaryText, fontSize: font.title, fontWeight: '800' },
   center: { textAlign: 'center' },
-  bonus: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  bonusText: { color: colors.primaryText, fontWeight: '900', fontSize: font.body, textAlign: 'center' },
 });

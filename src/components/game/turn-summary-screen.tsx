@@ -4,7 +4,7 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { Button, Muted, Screen, Title } from '@/components/ui';
 import { cardById, currentPlayer, currentTeam, turnPoints } from '@/game/selectors';
-import { type GameState, ROUND_COUNT } from '@/game/types';
+import { type CardResult, type GameState, ROUND_COUNT } from '@/game/types';
 import { feedback } from '@/services/feedback';
 import { useGameStore } from '@/store/gameStore';
 import { colors, font, radius, spacing } from '@/theme/tokens';
@@ -15,7 +15,19 @@ export function TurnSummaryScreen({ game }: { game: GameState }) {
   const player = currentPlayer(game);
   const points = turnPoints(game.currentTurn, game.settings.skipPenalty);
   const roundOver = game.pile.length === 0;
-  const keepsTurn = roundOver && game.round + 1 < ROUND_COUNT && game.keepsTurn === true;
+  const timedOutIndex = game.currentTurn.findIndex((e) => e.timedOut);
+  const timedOut = timedOutIndex >= 0 ? game.currentTurn[timedOutIndex] : null;
+  const timedOutCard = timedOut ? cardById(game, timedOut.cardId) : null;
+  // Gagnée par ailleurs dans le récap (une ligne « passée » corrigée) : plus marquable « trouvée ».
+  const canMarkFound = timedOut ? timedOut.result === 'found' || game.pile.includes(timedOut.cardId) : false;
+  const mark = (result: CardResult) => {
+    feedback.tap();
+    dispatch({
+      type: 'SET_EVENT_RESULT',
+      index: timedOutIndex,
+      result: timedOut?.result === result ? 'pending' : result,
+    });
+  };
 
   // Écran figé une seconde : évite qu'un appui de trop valide le tour par erreur.
   const [locked, setLocked] = useState(true);
@@ -33,17 +45,41 @@ export function TurnSummaryScreen({ game }: { game: GameState }) {
         {player.name} : {points > 0 ? '+' : ''}
         {points} point{Math.abs(points) > 1 ? 's' : ''}
       </Title>
-      {keepsTurn && (
-        <Muted>
-          ⚡ {player.name} commencera la manche suivante avec un chrono complet (
-          {game.settings.turnSeconds} s).
-        </Muted>
+      {timedOut && timedOutCard && (
+        <Animated.View entering={FadeInUp} style={styles.timedOut}>
+          <Text style={styles.timedOutLabel}>⏰ Carte en main à la sonnerie</Text>
+          <Text style={styles.timedOutText}>{timedOutCard.text}</Text>
+          <Text style={styles.timedOutHint}>
+            La bonne réponse a été donnée à temps ? Marque-la « Trouvée ». Sinon, laisse-la : elle
+            retourne dans le paquet.
+          </Text>
+          <View style={styles.timedOutActions}>
+            <MarkButton
+              label="✅ Trouvée"
+              color={colors.found}
+              active={timedOut.result === 'found'}
+              disabled={locked || !canMarkFound}
+              onPress={() => mark('found')}
+            />
+            <MarkButton
+              label="⏭️ Passée"
+              color={colors.skip}
+              active={timedOut.result === 'skipped'}
+              disabled={locked}
+              onPress={() => mark('skipped')}
+            />
+          </View>
+        </Animated.View>
       )}
+
       <Muted>Touchez une carte pour corriger son résultat.</Muted>
 
       <View style={styles.list}>
-        {game.currentTurn.length === 0 && <Muted>Aucune carte jouée pendant ce tour.</Muted>}
+        {game.currentTurn.every((e) => e.timedOut) && (
+          <Muted>Aucune carte trouvée ou passée pendant ce tour.</Muted>
+        )}
         {game.currentTurn.map((event, index) => {
+          if (event.timedOut) return null;
           const card = cardById(game, event.cardId);
           const isFound = event.result === 'found';
           return (
@@ -85,7 +121,66 @@ export function TurnSummaryScreen({ game }: { game: GameState }) {
   );
 }
 
+function MarkButton({
+  label,
+  color,
+  active,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  color: string;
+  active: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected: active, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[
+        styles.mark,
+        { borderColor: color },
+        active && { backgroundColor: color },
+        disabled && styles.markDisabled,
+      ]}>
+      <Text style={[styles.markText, { color: active ? colors.primaryText : color }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  timedOut: {
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  timedOutLabel: {
+    color: colors.primary,
+    fontSize: font.caption,
+    fontWeight: '900',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  timedOutText: { color: colors.text, fontSize: font.title, fontWeight: '900' },
+  timedOutHint: { color: colors.textMuted, fontSize: font.caption + 1, lineHeight: 20 },
+  timedOutActions: { flexDirection: 'row', gap: spacing.sm },
+  mark: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markDisabled: { opacity: 0.35 },
+  markText: { fontSize: font.body, fontWeight: '900' },
   over: { fontSize: font.title, fontWeight: '900' },
   list: { gap: spacing.sm },
   item: {

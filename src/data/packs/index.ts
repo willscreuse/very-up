@@ -1,30 +1,46 @@
-// Registre des paquets de cartes.
-// Pour ajouter un paquet : créer un fichier sur le modèle des autres, puis l'ajouter à PACKS.
+// Registre des catégories de cartes.
+// Pour ajouter une catégorie : créer un fichier sur le modèle des autres, puis l'ajouter à PACKS.
+// Une catégorie a soit des cartes, soit des sous-catégories (« subpacks ») que l'on coche séparément.
 import { cardKey } from '@/game/text';
-import type { Card } from '@/game/types';
+import type { Card, Settings } from '@/game/types';
 
 import { animaux } from './animaux';
 import { celebrites } from './celebrites';
 import { cuisine } from './cuisine';
+import { divertissement } from './divertissement';
 import { enfants } from './enfants';
-import { films } from './films';
+import { geographie } from './geographie';
+import { internet } from './internet';
 import { metiers } from './metiers';
 import { objets } from './objets';
 import { personnages } from './personnages';
 import { soiree } from './soiree';
-import { type EraRange, inRange } from './eras';
-import { cardText, cardYear, type Pack } from './types';
+import { sport } from './sport';
+import { type EraRange, inRange, isDated } from './eras';
+import { allCards, cardText, cardYear, type Pack, type PackGroup, packGroups } from './types';
 
 export * from './eras';
-export { cardText, cardYear, type Pack, type PackCard } from './types';
+export {
+  allCards,
+  cardText,
+  cardYear,
+  type Pack,
+  type PackCard,
+  type PackGroup,
+  packGroups,
+  type SubPack,
+} from './types';
 
-/** Période choisie pour chaque paquet daté (absent = toutes les époques). */
+/** Période choisie pour chaque catégorie datée (absent = toutes les époques). */
 export type PackEras = Record<string, EraRange>;
 
 export const PACKS: Pack[] = [
   celebrites,
   personnages,
-  films,
+  divertissement,
+  sport,
+  geographie,
+  internet,
   animaux,
   metiers,
   objets,
@@ -33,38 +49,92 @@ export const PACKS: Pack[] = [
   soiree,
 ];
 
-export const DEFAULT_PACK_IDS = ['celebrites', 'personnages', 'films'];
+/** Tout ce qu'on peut cocher, dans l'ordre d'affichage. */
+export const ALL_GROUPS: PackGroup[] = PACKS.flatMap(packGroups);
+export const ALL_KEYS: string[] = ALL_GROUPS.map((g) => g.key);
+
+/** Sélection par défaut : Célébrités, Personnages et Divertissement en entier. */
+export const DEFAULT_SELECTION: string[] = ALL_GROUPS.filter((g) =>
+  ['celebrites', 'personnages', 'divertissement'].includes(g.pack.id),
+).map((g) => g.key);
+
+/** Anciens identifiants de catégories (versions 1.0 et 1.1). */
+const RENAMED_PACKS: Record<string, string> = { films: 'divertissement' };
+
+/** Identifiant de catégorie à jour (« films » → « divertissement »). */
+export const currentPackId = (id: string) => RENAMED_PACKS[id] ?? id;
 
 export function packById(id: string): Pack | undefined {
-  return PACKS.find((p) => p.id === id);
+  return PACKS.find((p) => p.id === currentPackId(id));
 }
 
-/** Cartes d'un paquet restant dans la période choisie. */
-export function packCards(pack: Pack, eras?: PackEras): string[] {
-  const range = eras?.[pack.id];
-  return pack.cards.filter((c) => !range || inRange(cardYear(c), range)).map(cardText);
+export function groupByKey(key: string): PackGroup | undefined {
+  return ALL_GROUPS.find((g) => g.key === key);
 }
 
-/** Libellé affiché pour la catégorie d'un paquet (« 🎬 Films & séries »). */
+/**
+ * Remet une sélection sauvegardée au goût du jour : un identifiant de catégorie
+ * (ancienne version, ou catégorie qui a reçu des sous-catégories) coche toutes
+ * ses sous-catégories, et ce qui n'existe plus est ignoré.
+ */
+export function normalizeSelection(ids: string[]): string[] {
+  const keys = new Set<string>();
+  for (const id of ids) {
+    const group = groupByKey(id);
+    if (group) {
+      keys.add(group.key);
+      continue;
+    }
+    const pack = packById(id);
+    if (pack) for (const g of packGroups(pack)) keys.add(g.key);
+  }
+  return ALL_KEYS.filter((k) => keys.has(k));
+}
+
+/** Périodes sauvegardées, pour les seules catégories datées qui existent encore. */
+export function normalizeEras(eras: PackEras | undefined): PackEras {
+  const out: PackEras = {};
+  for (const [id, range] of Object.entries(eras ?? {})) {
+    const pack = packById(id);
+    if (pack && isDated(pack)) out[pack.id] = range;
+  }
+  return out;
+}
+
+/** Libellé d'une catégorie (« 🎬 Divertissement »). */
 export const packLabel = (pack: Pack) => `${pack.emoji} ${pack.name}`;
+/** Libellé affiché sur les cartes (« 🏅 Sportifs »). */
+export const groupLabel = (group: PackGroup) => `${group.emoji} ${group.name}`;
 
-/** Carte créée par un joueur et rangée dans un paquet (voir le store des cartes perso). */
+/** Cartes d'un groupe restant dans la période choisie pour sa catégorie. */
+export function groupCards(group: PackGroup, eras?: PackEras): string[] {
+  const range = eras?.[group.pack.id];
+  return group.cards.filter((c) => !range || inRange(cardYear(c), range)).map(cardText);
+}
+
+/** Catégories dont au moins une partie est cochée. */
+export function selectedPacks(selection: string[]): Pack[] {
+  const keys = new Set(normalizeSelection(selection));
+  return PACKS.filter((p) => packGroups(p).some((g) => keys.has(g.key)));
+}
+
+/** Carte créée par un joueur et rangée dans une catégorie (voir le store des cartes perso). */
 export interface PlayerCard {
   text: string;
   packId: string;
 }
 
 /**
- * Réunit les cartes des paquets choisis, filtrées par période, et les cartes
- * créées par les joueurs dans ces paquets, sans doublon (une même carte peut
- * figurer dans deux paquets). Les cartes des joueurs n'ont pas de date :
- * elles sont gardées quelle que soit la période.
+ * Réunit les cartes cochées, filtrées par période, et les cartes créées par
+ * les joueurs dans les catégories concernées, sans doublon. Les cartes des
+ * joueurs n'ont pas de date : elles sont gardées quelle que soit la période.
  */
 export function buildPool(
-  packIds: string[],
+  selection: string[],
   eras?: PackEras,
   playerCards: PlayerCard[] = [],
 ): Omit<Card, 'id'>[] {
+  const keys = new Set(normalizeSelection(selection));
   const seen = new Set<string>();
   const pool: Omit<Card, 'id'>[] = [];
   const add = (card: Omit<Card, 'id'>) => {
@@ -74,20 +144,40 @@ export function buildPool(
     pool.push(card);
   };
   for (const pack of PACKS) {
-    if (!packIds.includes(pack.id)) continue;
-    for (const text of packCards(pack, eras)) add({ text, category: packLabel(pack) });
+    const groups = packGroups(pack).filter((g) => keys.has(g.key));
+    if (groups.length === 0) continue;
+    for (const group of groups) {
+      for (const text of groupCards(group, eras)) add({ text, category: groupLabel(group) });
+    }
     for (const c of playerCards) {
-      if (c.packId === pack.id) add({ text: c.text, category: packLabel(pack), custom: true });
+      if (currentPackId(c.packId) === pack.id) {
+        add({ text: c.text, category: packLabel(pack), custom: true });
+      }
     }
   }
   return pool;
+}
+
+/**
+ * Sélection réellement jouée : tout, en mode aléatoire (sans filtre d'époque),
+ * sinon les catégories cochées.
+ */
+export function effectiveSelection(settings: Pick<Settings, 'packIds' | 'packEras' | 'randomMode'>): {
+  selection: string[];
+  eras: PackEras;
+} {
+  if (settings.randomMode) return { selection: ALL_KEYS, eras: {} };
+  return {
+    selection: normalizeSelection(settings.packIds ?? DEFAULT_SELECTION),
+    eras: normalizeEras(settings.packEras),
+  };
 }
 
 let packIndex: Map<string, Pack> | null = null;
 
 /**
  * Cherche une carte déjà existante (même texte, aux accents, majuscules et
- * articles près) dans les paquets puis dans les cartes des joueurs.
+ * articles près) dans les catégories puis dans les cartes des joueurs.
  * Renvoie où elle se trouve, ou null si la carte est nouvelle.
  */
 export function findExisting(
@@ -99,7 +189,7 @@ export function findExisting(
   if (!packIndex) {
     packIndex = new Map();
     for (const pack of PACKS) {
-      for (const c of pack.cards) {
+      for (const c of allCards(pack)) {
         const k = cardKey(cardText(c));
         if (!packIndex.has(k)) packIndex.set(k, pack);
       }

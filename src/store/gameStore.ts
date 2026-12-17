@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { buildPool, DEFAULT_PACK_IDS } from '@/data/packs';
+import { buildPool, DEFAULT_SELECTION, effectiveSelection } from '@/data/packs';
 import { createGame, gameReducer } from '@/game/engine';
 import { randomSeed } from '@/game/random';
 import type { GameAction, GameState, Settings, Team } from '@/game/types';
@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   turnSeconds: 30,
   cardCount: 40,
   skipPenalty: 0,
-  packIds: DEFAULT_PACK_IDS,
+  packIds: DEFAULT_SELECTION,
 };
 
 /** Nombre de cartes mémorisées pour éviter de les ressortir trop vite. */
@@ -59,11 +59,8 @@ export const useGameStore = create<GameStore>()(
         set((s) => {
           const id = newId();
           const now = Date.now();
-          const pool = buildPool(
-            settings.packIds ?? DEFAULT_PACK_IDS,
-            settings.packEras,
-            useCustomCards.getState().cards,
-          );
+          const { selection, eras } = effectiveSelection(settings);
+          const pool = buildPool(selection, eras, useCustomCards.getState().cards);
           const game = createGame({ teams, settings, pool, seed: randomSeed(), recent: s.recentCards });
           const drawn = new Set(game.deck.map((c) => c.text));
           const recentCards = [

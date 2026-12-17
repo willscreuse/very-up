@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInUp, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { Button, Muted, Screen, Title } from '@/components/ui';
-import { packById } from '@/data/packs';
+import { selectedPacks } from '@/data/packs';
 import { writingOrder } from '@/game/engine';
 import { ROUNDS } from '@/game/rounds';
 import { currentPlayer, scoreboard } from '@/game/selectors';
@@ -69,10 +69,11 @@ export default function Games() {
       {list.map((saved, i) => {
         const finished = saved.game.phase === 'finished';
         const board = scoreboard(saved.game);
-        const packs = (saved.game.settings.packIds ?? [])
-          .map((id) => packById(id)?.emoji)
-          .filter(Boolean)
-          .join(' ');
+        const packs = saved.game.settings.randomMode
+          ? '🎲'
+          : selectedPacks(saved.game.settings.packIds ?? [])
+              .map((p) => p.emoji)
+              .join(' ');
         return (
           <Animated.View
             key={saved.id}

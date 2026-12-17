@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, ChipGroup, Muted, Screen, Title } from '@/components/ui';
-import { PackPicker } from '@/components/pack-picker';
-import { buildPool, DEFAULT_PACK_IDS, packById } from '@/data/packs';
+import { buildPool, effectiveSelection, PACKS, selectedPacks } from '@/data/packs';
 import type { Settings, Team } from '@/game/types';
 import { useCustomCards } from '@/store/customCardsStore';
+import { feedback } from '@/services/feedback';
 import { DEFAULT_SETTINGS, useGameStore } from '@/store/gameStore';
+import { useSetupDraft } from '@/store/setupDraft';
 import { colors, font, radius, spacing, teamPalette } from '@/theme/tokens';
 
 const MAX_TEAMS = teamPalette.length;
@@ -32,14 +33,11 @@ export default function Setup() {
   const lastSetup = useGameStore((s) => s.lastSetup);
   const newGame = useGameStore((s) => s.newGame);
   const playerCards = useCustomCards((s) => s.cards);
+  // Catégories : partagées avec la page « Catégories » (préparées par l'accueil).
+  const draft = useSetupDraft();
 
   const [teams, setTeams] = useState<Team[]>(() => lastSetup?.teams ?? [makeTeam(0), makeTeam(1)]);
-  const [settings, setSettings] = useState<Settings>(() => {
-    const prev = lastSetup?.settings ?? DEFAULT_SETTINGS;
-    // Parties d'avant la V3 : pas de paquets mémorisés. On ignore aussi un paquet supprimé.
-    const packIds = (prev.packIds ?? DEFAULT_PACK_IDS).filter((id) => packById(id));
-    return { ...prev, packIds };
-  });
+  const [settings, setSettings] = useState<Settings>(() => lastSetup?.settings ?? DEFAULT_SETTINGS);
   const updateTeam = (teamId: string, fn: (t: Team) => Team) =>
     setTeams((ts) => ts.map((t) => (t.id === teamId ? fn(t) : t)));
 
@@ -52,10 +50,16 @@ export default function Setup() {
 
   const perPlayer = settings.customCardsPerPlayer ?? 0;
   const customTotal = perPlayer * playerCount;
-  const packIds = settings.packIds ?? [];
-  const packEras = settings.packEras ?? {};
-  const available = buildPool(packIds, packEras, playerCards).length;
-  const playerCardsInPacks = playerCards.filter((c) => packIds.includes(c.packId)).length;
+  const { selection, eras } = effectiveSelection({
+    packIds: draft.selection,
+    packEras: draft.eras,
+    randomMode: draft.randomMode,
+  });
+  const chosenPacks = selectedPacks(selection);
+  const available = buildPool(selection, eras, playerCards).length;
+  const playerCardsInPacks = playerCards.filter((c) =>
+    chosenPacks.some((p) => p.id === c.packId),
+  ).length;
   const countOptions = [20, 30, 40, 60].filter((n) => n <= available + customTotal);
   if (available > 0 && countOptions.length === 0) countOptions.push(available + customTotal);
   // Si le nombre choisi dépasse ce que les paquets offrent, on prend la plus grande option possible.
@@ -66,13 +70,19 @@ export default function Setup() {
   const emptyTeam = cleanedTeams.find((t) => t.players.length === 0);
   const problem = emptyTeam
     ? `Ajoute au moins un joueur dans « ${emptyTeam.name} ».`
-    : packIds.length === 0 && perPlayer === 0
-      ? 'Choisis au moins un paquet, ou active les cartes des joueurs.'
+    : selection.length === 0 && perPlayer === 0
+      ? 'Choisis au moins une catégorie, ou active les cartes des joueurs.'
       : null;
 
   const start = () => {
     if (problem) return;
-    newGame(cleanedTeams, { ...settings, cardCount });
+    newGame(cleanedTeams, {
+      ...settings,
+      cardCount,
+      packIds: draft.selection,
+      packEras: draft.eras,
+      randomMode: draft.randomMode,
+    });
     router.replace('/game');
   };
 
@@ -159,12 +169,51 @@ export default function Setup() {
       )}
 
       <Card>
-        <PackPicker
-          selected={packIds}
-          onChange={(ids) => setSettings((s) => ({ ...s, packIds: ids }))}
-          eras={packEras}
-          onErasChange={(e) => setSettings((s) => ({ ...s, packEras: e }))}
-        />
+        <Text style={styles.label}>Cartes</Text>
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: draft.randomMode }}
+          onPress={() => {
+            feedback.tap();
+            draft.setRandomMode(!draft.randomMode);
+          }}
+          style={[styles.option, draft.randomMode && styles.optionOn]}>
+          <Text style={styles.optionEmoji}>🎲</Text>
+          <View style={styles.flex}>
+            <Text style={styles.optionTitle}>Mode aléatoire</Text>
+            <Text style={styles.optionHint}>Pioche au hasard dans toutes les catégories.</Text>
+          </View>
+          <View style={[styles.switch, draft.randomMode && styles.switchOn]}>
+            <View style={[styles.knob, draft.randomMode && styles.knobOn]} />
+          </View>
+        </Pressable>
+
+        {draft.randomMode ? (
+          <Muted>
+            🎲 Les cartes seront tirées dans les {PACKS.length} catégories, toutes époques
+            confondues.
+          </Muted>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Ouvre la page des catégories"
+            onPress={() => {
+              feedback.tap();
+              router.push('/categories');
+            }}
+            style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
+            <Text style={styles.optionEmoji}>🗂️</Text>
+            <View style={styles.flex}>
+              <Text style={styles.optionTitle}>Catégories</Text>
+              <Text style={styles.optionHint} numberOfLines={1}>
+                {chosenPacks.length === 0
+                  ? 'Aucune catégorie choisie'
+                  : chosenPacks.map((p) => p.emoji).join('  ')}
+              </Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
+          </Pressable>
+        )}
         <Muted>
           {available} carte{available > 1 ? 's' : ''} disponible{available > 1 ? 's' : ''}
           {playerCardsInPacks > 0
@@ -187,9 +236,9 @@ export default function Setup() {
         />
         {perPlayer > 0 && (
           <Muted>
-            {packIds.length === 0
+            {selection.length === 0
               ? `Uniquement les ${customTotal} cartes des joueurs.`
-              : `${customTotal} cartes des joueurs + ${fromPacks} des paquets.`}
+              : `${customTotal} cartes des joueurs + ${fromPacks} des catégories.`}
           </Muted>
         )}
       </Card>
@@ -245,4 +294,31 @@ const styles = StyleSheet.create({
   remove: { color: colors.textMuted, fontSize: font.title, paddingHorizontal: spacing.xs },
   add: { fontWeight: '800', fontSize: font.body, paddingVertical: spacing.sm },
   label: { color: colors.text, fontWeight: '800', fontSize: font.body, marginTop: spacing.xs },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  optionOn: { borderColor: colors.primary },
+  pressed: { transform: [{ scale: 0.98 }] },
+  optionEmoji: { fontSize: font.heading - 4 },
+  flex: { flex: 1, gap: 2 },
+  optionTitle: { color: colors.text, fontWeight: '900', fontSize: font.body + 1 },
+  optionHint: { color: colors.textMuted, fontSize: font.caption + 1 },
+  chevron: { color: colors.primary, fontSize: font.heading, fontWeight: '900' },
+  switch: {
+    width: 52,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.border,
+    padding: 3,
+  },
+  switchOn: { backgroundColor: colors.primary },
+  knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.text },
+  knobOn: { transform: [{ translateX: 22 }], backgroundColor: colors.primaryText },
 });

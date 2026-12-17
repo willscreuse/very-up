@@ -12,7 +12,7 @@ import {
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 
 import { Button, Muted, Screen, Title } from '@/components/ui';
-import { cardText, findExisting, packById, packLabel, PACKS } from '@/data/packs';
+import { allCards, cardText, findExisting, packById, packLabel, PACKS } from '@/data/packs';
 import { writingOrder } from '@/game/engine';
 import { cardKey } from '@/game/text';
 import { CUSTOM_CARD_MAX_LENGTH, type GameState } from '@/game/types';
@@ -30,7 +30,7 @@ const PLACEHOLDERS = [
 ];
 
 const ALL_IDEAS = PACKS.filter((p) => !p.badge).flatMap((p) =>
-  p.cards.map((c) => ({ text: cardText(c), packId: p.id })),
+  allCards(p).map((c) => ({ text: cardText(c), packId: p.id })),
 );
 
 function randomIdea(exclude: string[]) {

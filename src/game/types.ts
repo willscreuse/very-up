@@ -31,10 +31,15 @@ export interface Settings {
   cardCount: number;
   /** Points retirés par carte passée (0 = pas de pénalité). */
   skipPenalty: number;
-  /** Paquets thématiques utilisés (absent dans les parties créées avant la V3). */
+  /**
+   * Catégories choisies : identifiant d'un paquet (« animaux ») ou d'une
+   * sous-catégorie (« celebrites/sportifs »). Absent dans les parties d'avant la V3.
+   */
   packIds?: string[];
   /** Période (plage d'époques) choisie pour les paquets datés. Absent = toutes. */
   packEras?: Record<string, [number, number]>;
+  /** Mode aléatoire : on pioche dans toutes les catégories, sans tenir compte du choix. */
+  randomMode?: boolean;
   /** Cartes écrites par chaque joueur avant la partie (0 ou absent = désactivé). */
   customCardsPerPlayer?: number;
 }
@@ -49,9 +54,14 @@ export type Phase =
 
 export type CardResult = 'found' | 'skipped';
 
+/** « pending » : carte en main quand le chrono a sonné, pas encore marquée. */
+export type EventResult = CardResult | 'pending';
+
 export interface TurnEvent {
   cardId: string;
-  result: CardResult;
+  result: EventResult;
+  /** Carte que le joueur avait en main à la fin du chrono. */
+  timedOut?: boolean;
 }
 
 export interface TurnRecord {
@@ -79,11 +89,6 @@ export interface GameState {
   currentTurn: TurnEvent[];
   /** Horodatage (ms) de fin du tour en cours, null hors phase « playing ». */
   turnEndsAt: number | null;
-  /**
-   * Vrai quand l'équipe qui joue a vidé le paquet pendant son tour :
-   * elle commence la manche suivante, avec un chrono complet.
-   */
-  keepsTurn?: boolean;
   /**
    * Étape d'écriture des cartes perso (null si désactivée ou terminée).
    * Pendant cette étape, `deck` contient les cartes des paquets qui serviront
@@ -115,8 +120,10 @@ export type GameAction =
   | { type: 'FOUND'; now: number }
   | { type: 'SKIP' }
   | { type: 'UNDO' }
-  | { type: 'TIME_UP' }
+  /** `withCard` : faux si le joueur n'a pas eu le temps de voir la carte du dessus. */
+  | { type: 'TIME_UP'; withCard?: boolean }
   | { type: 'TOGGLE_EVENT'; index: number }
+  | { type: 'SET_EVENT_RESULT'; index: number; result: EventResult }
   | { type: 'CONFIRM_TURN' }
   | { type: 'NEXT_ROUND' };
 

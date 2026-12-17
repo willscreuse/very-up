@@ -27,8 +27,7 @@ export function RoundSummaryScreen({ game }: { game: GameState }) {
         <Muted>{next.description}</Muted>
         <Muted>On reprend les mêmes {game.deck.length} cartes, remélangées.</Muted>
         <Text style={[styles.starter, { color: starterTeam.color }]}>
-          {starter.name} commence
-          {game.keepsTurn ? ` avec un chrono complet (${game.settings.turnSeconds} s)` : ''} !
+          {starter.name} ({starterTeam.name}) commence !
         </Text>
       </Card>
 

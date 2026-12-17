@@ -1,4 +1,4 @@
-import { cardYear, type Pack } from './types';
+import { allCards, cardYear, type Pack, type PackCard } from './types';
 
 export interface Era {
   label: string;
@@ -27,17 +27,17 @@ export type EraRange = [number, number];
 export const ALL_ERAS: EraRange = [0, ERAS.length - 1];
 
 export function isDated(pack: Pack): boolean {
-  return pack.cards.some((c) => cardYear(c) !== null);
+  return allCards(pack).some((c) => cardYear(c) !== null);
 }
 
 export function eraIndexOf(year: number): number {
   return ERAS.findIndex((e) => year >= e.from && year <= e.to);
 }
 
-/** Nombre de cartes du paquet dans chaque époque. */
-export function eraCounts(pack: Pack): number[] {
+/** Nombre de cartes dans chaque époque (d'une catégorie entière, ou d'une liste de cartes). */
+export function eraCounts(source: Pack | PackCard[]): number[] {
   const counts = ERAS.map(() => 0);
-  for (const card of pack.cards) {
+  for (const card of Array.isArray(source) ? source : allCards(source)) {
     const year = cardYear(card);
     if (year !== null) counts[eraIndexOf(year)]++;
   }

@@ -25,9 +25,10 @@ export function PlayingScreen({ game }: { game: GameState }) {
   const flying = useRef(false);
   const timeUpPending = useRef(false);
 
-  const endTurn = () => {
+  // `withCard` : faux si la carte du dessus vient d'arriver, après un envol fini sur la sonnerie.
+  const endTurn = (withCard = true) => {
     feedback.timeUp();
-    dispatch({ type: 'TIME_UP' });
+    dispatch({ type: 'TIME_UP', withCard });
   };
 
   const { msLeft, secondsLeft } = useCountdown(game.turnEndsAt, {
@@ -41,7 +42,7 @@ export function PlayingScreen({ game }: { game: GameState }) {
       setTimeout(() => {
         if (timeUpPending.current) {
           timeUpPending.current = false;
-          endTurn();
+          endTurn(false);
         }
       }, 600);
     },
@@ -58,7 +59,7 @@ export function PlayingScreen({ game }: { game: GameState }) {
     }
     if (timeUpPending.current) {
       timeUpPending.current = false;
-      endTurn();
+      endTurn(false);
     }
   };
 

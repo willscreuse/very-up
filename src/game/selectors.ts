@@ -20,7 +20,7 @@ export function cardById(state: GameState, id: string): Card | null {
 
 export function turnPoints(events: TurnEvent[], skipPenalty: number): number {
   return events.reduce(
-    (sum, e) => sum + (e.result === 'found' ? 1 : -skipPenalty),
+    (sum, e) => sum + (e.result === 'found' ? 1 : e.result === 'skipped' ? -skipPenalty : 0),
     0,
   );
 }

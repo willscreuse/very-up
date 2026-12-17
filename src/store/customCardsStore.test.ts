@@ -16,7 +16,8 @@ describe('bibliothèque des cartes des joueurs', () => {
       { text: 'Shrek 2', packId: 'films' },
     ]);
     expect(added.map((c) => c.text)).toEqual(['Tonton Michel', 'Shrek 2']);
-    expect(store().cards.map((c) => c.packId)).toEqual(['personnages', 'films']);
+    // L'ancienne catégorie « films » est rangée dans Divertissement.
+    expect(store().cards.map((c) => c.packId)).toEqual(['personnages', 'divertissement']);
   });
 
   it('refuse les cartes déjà présentes dans les paquets ou la bibliothèque', () => {

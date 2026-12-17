@@ -25,10 +25,19 @@ Les cartes devinées en manche 1 reviennent en manche 2 et 3. Retenez bien vos d
 
 ## Fonctionnalités
 
-- 🃏 **9 paquets thématiques** (plus de 1 000 cartes) : Célébrités, Personnages, Films & séries,
-  Animaux, Métiers, Objets, Cuisine, Enfants, Soirée (16+)
-- 📅 **Choix des époques** pour les Célébrités, les Personnages et les Films, pour adapter les
-  cartes à la culture de chacun (avant 1900 → depuis 2015)
+- 🃏 **12 catégories, plus de 2 700 cartes**, avec des sous-catégories à cocher (au moins
+  100 cartes chacune) :
+  - ⭐ **Célébrités** : acteurs & stars de l'écran, chanteurs & musiciens, sportifs
+  - 🦸 **Personnages** : personnages de fiction, personnages historiques
+  - 🎬 **Divertissement** : films, dessins animés, séries, émissions cultes
+  - ⚽ **Sport** : sports classiques, sports extrêmes
+  - 🌍 **Géographie** : pays, capitales, monuments & sites
+  - 🎮 **Culture internet** : jeux vidéo, animés & mangas
+  - 🦒 Animaux, 👩‍🚒 Métiers, 🧸 Objets, 🍕 Cuisine, 🎈 Enfants, 🎉 Soirée (16+)
+- 🗂️ **Page « Catégories »** pour choisir les catégories et sous-catégories d'une partie
+- 🎲 **Mode aléatoire** : pioche au hasard dans toutes les catégories
+- 📅 **Choix des époques** pour les Célébrités, les Personnages et le Divertissement, pour adapter
+  les cartes à la culture de chacun (avant 1900 → depuis 2015)
 - ✍️ **Cartes écrites par les joueurs** : chacun écrit ses cartes en secret avant la partie et
   choisit leur catégorie. Pendant le tour, elles s'affichent avec la mention « Carte créée par un
   joueur »
@@ -39,10 +48,11 @@ Les cartes devinées en manche 1 reviennent en manche 2 et 3. Retenez bien vos d
 - 👆 **Swipe** à droite pour « Trouvé », à gauche pour « Passer », avec annulation possible
 - 🔊 Sons et vibrations (désactivables), 🎉 confettis pour les gagnants
 - 💾 **Plusieurs parties sauvegardées**, à reprendre à tout moment
+- ⏰ **Carte en main à la sonnerie** : elle apparaît dans le récap du tour, mise en évidence, pour
+  la marquer « Trouvée » si la bonne réponse a été donnée juste à temps (ou « Passée »)
 - 🔀 Le paquet est remélangé à chaque fin de tour : la carte en cours quand le chrono sonne ne
   passe pas directement à l'équipe suivante
-- ⚡ Si une équipe vide le paquet avant la fin du chrono, elle commence la manche suivante avec
-  un chrono complet
+- 🔁 Quand un paquet est terminé, la manche suivante commence avec l'équipe suivante
 
 ## Jouer sur iPhone, iPad ou ordinateur
 
@@ -107,12 +117,14 @@ npx expo lint         # lint
 src/
 ├── game/         Moteur pur, sans React : règles, reducer, scores (testé)
 ├── store/        Zustand + sauvegarde automatique (parties, cartes des joueurs, préférences)
+│                 et brouillon des catégories de la partie en préparation
 ├── data/packs/   Paquets de cartes (un fichier par paquet) et époques
 ├── services/     Sons et vibrations, via un point d'entrée unique `feedback`
 ├── hooks/        Chrono basé sur une échéance absolue
 ├── theme/        Couleurs, tailles, espacements
 ├── components/   UI partagée, carte swipable, confettis, écrans de jeu
-└── app/          Routes Expo Router : accueil, règles, configuration, parties, mes cartes, jeu
+└── app/          Routes Expo Router : accueil, règles, configuration, catégories, parties,
+                  mes cartes, jeu
 ```
 
 La route `/game` affiche l'écran qui correspond à la phase de la partie. La navigation suit donc
@@ -120,9 +132,11 @@ toujours l'état du jeu, et une partie interrompue reprend exactement où elle s
 
 ### Ajouter des cartes
 
-Chaque paquet est un fichier de `src/data/packs/`. Ajoutez une ligne pour ajouter une carte.
+Chaque catégorie est un fichier de `src/data/packs/`, avec ses cartes ou ses sous-catégories
+(`subpacks`). Ajoutez une ligne pour ajouter une carte.
 Dans les paquets datés, chaque carte porte l'année où elle est devenue célèbre auprès du grand
-public. Les tests vérifient l'absence de doublons et la couverture de chaque époque.
+public. Les tests vérifient l'absence de doublons (toutes catégories confondues), le minimum de
+100 cartes par sous-catégorie et la couverture de chaque époque.
 
 Les cartes créées par les joueurs dans l'app ne sont pas dans ces fichiers : elles sont
 enregistrées sur l'appareil (`src/store/customCardsStore.ts`) et ajoutées à la pioche de leur

@@ -98,6 +98,54 @@ describe('déroulé d’un tour', () => {
   });
 });
 
+describe('carte en main à la fin du chrono', () => {
+  it('apparaît dans le récap, sans compter de points tant qu’elle n’est pas marquée', () => {
+    const g0 = run(newGame(4, 1), start);
+    const inHand = g0.pile[0];
+    const g = run(g0, { type: 'TIME_UP' });
+    expect(g.currentTurn).toEqual([{ cardId: inHand, result: 'pending', timedOut: true }]);
+    expect(g.pile).toContain(inHand);
+    const after = run(g, { type: 'CONFIRM_TURN' });
+    expect(scoreboard(after).find((r) => r.team.id === 'A')!.total).toBe(0);
+  });
+
+  it('peut être marquée trouvée (elle sort du paquet) puis passée', () => {
+    const g0 = run(newGame(4), start, { type: 'FOUND', now: 2000 }, { type: 'TIME_UP' });
+    const event = g0.currentTurn[1];
+    const g1 = run(g0, { type: 'SET_EVENT_RESULT', index: 1, result: 'found' });
+    expect(g1.currentTurn[1]).toEqual({ ...event, result: 'found' });
+    expect(g1.pile).not.toContain(event.cardId);
+    const g2 = run(g1, { type: 'SET_EVENT_RESULT', index: 1, result: 'skipped' });
+    expect(g2.pile).toContain(event.cardId);
+    const g3 = run(g1, { type: 'SET_EVENT_RESULT', index: 1, result: 'found' }, { type: 'CONFIRM_TURN' });
+    expect(scoreboard(g3).find((r) => r.team.id === 'A')!.total).toBe(2);
+  });
+
+  it('termine la manche si c’était la dernière carte', () => {
+    let g = run(newGame(2), start, { type: 'FOUND', now: 2000 }, { type: 'TIME_UP' });
+    g = run(g, { type: 'SET_EVENT_RESULT', index: 1, result: 'found' });
+    expect(g.pile).toHaveLength(0);
+    g = run(g, { type: 'CONFIRM_TURN' });
+    expect(g.phase).toBe('roundSummary');
+    expect(currentTeam(g).id).toBe('B');
+  });
+
+  it('n’est pas ajoutée si le joueur n’a pas eu le temps de la voir', () => {
+    const g = run(newGame(), start, { type: 'FOUND', now: 2000 }, { type: 'TIME_UP', withCard: false });
+    expect(g.currentTurn).toHaveLength(1);
+  });
+
+  it('ne peut pas être gagnée deux fois', () => {
+    // Passée puis revenue en main : on corrige d'abord la ligne « passée ».
+    let g = run(newGame(1), start, { type: 'SKIP' }, { type: 'TIME_UP' });
+    expect(g.currentTurn.map((e) => e.result)).toEqual(['skipped', 'pending']);
+    g = run(g, { type: 'TOGGLE_EVENT', index: 0 });
+    expect(run(g, { type: 'SET_EVENT_RESULT', index: 1, result: 'found' })).toBe(g);
+    // La ligne de la carte en main ne se modifie pas avec TOGGLE_EVENT.
+    expect(run(g, { type: 'TOGGLE_EVENT', index: 1 })).toBe(g);
+  });
+});
+
 describe('récapitulatif modifiable', () => {
   it('transforme une carte passée en trouvée (et inversement)', () => {
     const g0 = run(newGame(), start, { type: 'SKIP' }, { type: 'TIME_UP' });
@@ -131,34 +179,15 @@ describe('manches et score', () => {
     expect(board.reduce((s, r) => s + r.total, 0)).toBe(12);
   });
 
-  it('l’équipe qui vide le paquet commence la manche suivante avec un chrono complet', () => {
-    let g = run(newGame(2), start); // fin du tour prévue à 31000
-    g = run(g, { type: 'FOUND', now: 5000 }, { type: 'FOUND', now: 11000 });
-    expect(g.keepsTurn).toBe(true);
-    g = run(g, { type: 'CONFIRM_TURN' }, { type: 'NEXT_ROUND' });
-    expect(currentTeam(g).id).toBe('A');
-    expect(currentPlayer(g).id).toBe('a1');
-    g = run(g, { type: 'START_TURN', now: 50000 });
-    expect(g.turnEndsAt).toBe(80000); // 30 s complètes, pas le reliquat
-    expect(g.keepsTurn).toBe(false);
-    // Le tour suivant passe à l'équipe B.
-    g = run(g, { type: 'TIME_UP' }, { type: 'CONFIRM_TURN' }, { type: 'START_TURN', now: 0 });
-    expect(currentTeam(g).id).toBe('B');
-    expect(g.turnEndsAt).toBe(30000);
-  });
-
-  it('garde la main même si le paquet est vidé à la dernière seconde', () => {
-    let g = run(newGame(1), start, { type: 'FOUND', now: 30900 });
+  it('la manche suivante commence avec l’équipe suivante, pas celle qui a vidé le paquet', () => {
+    let g = run(newGame(2), start, { type: 'FOUND', now: 5000 }, { type: 'FOUND', now: 11000 });
+    expect(g.phase).toBe('turnSummary');
     g = run(g, { type: 'CONFIRM_TURN' });
-    expect(currentTeam(g).id).toBe('A');
-  });
-
-  it('rend la main si une correction remet une carte dans le paquet', () => {
-    let g = run(newGame(1), start, { type: 'FOUND', now: 5000 });
-    g = run(g, { type: 'TOGGLE_EVENT', index: 0 }, { type: 'CONFIRM_TURN' });
-    expect(g.phase).toBe('turnIntro');
-    expect(g.keepsTurn).toBe(false);
+    expect(g.phase).toBe('roundSummary');
     expect(currentTeam(g).id).toBe('B');
+    g = run(g, { type: 'NEXT_ROUND' }, { type: 'START_TURN', now: 50000 });
+    expect(currentTeam(g).id).toBe('B');
+    expect(g.turnEndsAt).toBe(80000);
   });
 
   it('applique la pénalité de passe', () => {

@@ -8,6 +8,7 @@ import { UpdateBanner } from '@/components/update-banner';
 import { Button, Muted, Screen } from '@/components/ui';
 import { ROUNDS } from '@/game/rounds';
 import { useCustomCards } from '@/store/customCardsStore';
+import { useSetupDraft } from '@/store/setupDraft';
 import { sortedGames, useGameStore } from '@/store/gameStore';
 import { usePreferences } from '@/store/preferencesStore';
 import { colors, font, spacing } from '@/theme/tokens';
@@ -66,7 +67,10 @@ export default function Home() {
           label="Nouvelle partie"
           size="lg"
           variant={canResume ? 'secondary' : 'primary'}
-          onPress={() => router.push('/setup')}
+          onPress={() => {
+            useSetupDraft.getState().init(lastSetup?.settings);
+            router.push('/setup');
+          }}
         />
         {saved.length > 0 && (
           <Button

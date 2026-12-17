@@ -7,6 +7,7 @@ import {
   eraCounts,
   isAllEras,
   type Pack,
+  type PackCard,
   rangeLabel,
   tapEra,
 } from '@/data/packs';
@@ -16,14 +17,19 @@ import { colors, font, radius, spacing } from '@/theme/tokens';
 /** Frise des époques d'un paquet daté : on y choisit une période continue. */
 export function EraTimeline({
   pack,
+  cards,
+  title,
   range,
   onChange,
 }: {
   pack: Pack;
+  /** Cartes comptées sur la frise (par défaut : toute la catégorie). */
+  cards?: PackCard[];
+  title?: string;
   range: EraRange | undefined;
   onChange: (range: EraRange | undefined) => void;
 }) {
-  const counts = eraCounts(pack);
+  const counts = eraCounts(cards ?? pack);
   const [a, b] = range ?? ALL_ERAS;
   const all = isAllEras(range);
   const selectedCount = counts.slice(a, b + 1).reduce((s, n) => s + n, 0);
@@ -32,7 +38,7 @@ export function EraTimeline({
     <View style={styles.wrapper}>
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={1}>
-          {pack.emoji} {pack.name}
+          {title ?? `${pack.emoji} ${pack.name}`}
         </Text>
         <Text style={[styles.range, !all && styles.rangeActive]}>{rangeLabel(range)}</Text>
       </View>

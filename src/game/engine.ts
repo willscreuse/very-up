@@ -58,7 +58,6 @@ export function createGame({ teams, settings, pool, seed, recent = [] }: NewGame
     playerCursor: teams.map(() => 0),
     currentTurn: [],
     turnEndsAt: null,
-    keepsTurn: false,
     history: [],
     rng: rng2,
   };
@@ -123,13 +122,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'START_TURN': {
       if (state.phase !== 'turnIntro' || state.pile.length === 0) return state;
-      // Chaque tour dure le temps complet, même pour l'équipe qui enchaîne une nouvelle manche.
       return {
         ...state,
         phase: 'playing',
         currentTurn: [],
         turnEndsAt: action.now + state.settings.turnSeconds * 1000,
-        keepsTurn: false,
       };
     }
 
@@ -137,17 +134,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (state.phase !== 'playing' || state.pile.length === 0) return state;
       const [cardId, ...rest] = state.pile;
       const currentTurn = [...state.currentTurn, { cardId, result: 'found' as const }];
-      // Plus aucune carte : la manche est terminée, le tour s'arrête et
-      // cette équipe commencera la manche suivante.
+      // Plus aucune carte : la manche est terminée, le tour s'arrête.
       if (rest.length === 0) {
-        return {
-          ...state,
-          pile: rest,
-          currentTurn,
-          phase: 'turnSummary',
-          turnEndsAt: null,
-          keepsTurn: true,
-        };
+        return { ...state, pile: rest, currentTurn, phase: 'turnSummary', turnEndsAt: null };
       }
       return { ...state, pile: rest, currentTurn };
     }
@@ -175,14 +164,20 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'TIME_UP': {
       if (state.phase !== 'playing') return state;
-      return { ...state, phase: 'turnSummary', turnEndsAt: null, keepsTurn: false };
+      // La carte en main n'a été ni trouvée ni passée : elle apparaît dans le récap
+      // pour être marquée (la bonne réponse a pu être donnée juste avant la sonnerie).
+      const inHand = action.withCard === false ? undefined : state.pile[0];
+      const currentTurn = inHand
+        ? [...state.currentTurn, { cardId: inHand, result: 'pending' as const, timedOut: true }]
+        : state.currentTurn;
+      return { ...state, currentTurn, phase: 'turnSummary', turnEndsAt: null };
     }
 
     case 'TOGGLE_EVENT': {
       // Correction dans le récap (litige, swipe raté…).
       if (state.phase !== 'turnSummary') return state;
       const event = state.currentTurn[action.index];
-      if (!event) return state;
+      if (!event || event.timedOut) return state;
       const toFound = event.result === 'skipped';
       // Une même carte peut avoir été passée plusieurs fois : on n'autorise
       // le passage en « trouvée » que si elle est encore dans le paquet.
@@ -193,8 +188,27 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const pile = toFound
         ? state.pile.filter((id) => id !== event.cardId)
         : [...state.pile, event.cardId];
-      // Une correction qui remet une carte dans le paquet : la manche continue.
-      return { ...state, currentTurn, pile, keepsTurn: state.keepsTurn && pile.length === 0 };
+      return { ...state, currentTurn, pile };
+    }
+
+    case 'SET_EVENT_RESULT': {
+      // Marque la carte qui était en main à la fin du chrono.
+      if (state.phase !== 'turnSummary') return state;
+      const event = state.currentTurn[action.index];
+      if (!event || !event.timedOut || event.result === action.result) return state;
+      const inPile = state.pile.includes(event.cardId);
+      // Déjà gagnée via une autre ligne du récap : on ne la compte pas deux fois.
+      if (action.result === 'found' && !inPile) return state;
+      const pile =
+        action.result === 'found'
+          ? state.pile.filter((id) => id !== event.cardId)
+          : event.result === 'found'
+            ? [...state.pile, event.cardId]
+            : state.pile;
+      const currentTurn = state.currentTurn.map((e, i) =>
+        i === action.index ? { ...e, result: action.result } : e,
+      );
+      return { ...state, currentTurn, pile };
     }
 
     case 'CONFIRM_TURN': {
@@ -209,12 +223,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const gameOver = roundOver && state.round + 1 >= ROUND_COUNT;
       const phase = !roundOver ? 'turnIntro' : gameOver ? 'finished' : 'roundSummary';
 
-      // Paquet vidé avant la fin du chrono : la même équipe (et le même joueur)
-      // commence la manche suivante, avec un chrono complet.
-      if (roundOver && !gameOver && state.keepsTurn) {
-        return { ...state, history, currentTurn: [], phase, keepsTurn: true };
-      }
-
+      // Toujours l'équipe suivante, y compris pour commencer une nouvelle manche.
       // La carte que le joueur avait en main (ni trouvée ni passée) ne doit pas
       // arriver directement à l'équipe suivante : on remélange le paquet.
       const [pile, rng] = roundOver ? [state.pile, state.rng] : reshuffle(state.pile, state.rng);
@@ -229,7 +238,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         teamIndex,
         currentTurn: [],
         phase,
-        keepsTurn: false,
       };
     }
 

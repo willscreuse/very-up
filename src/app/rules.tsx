@@ -35,8 +35,17 @@ export default function Rules() {
           👉 Glisse la carte à droite (ou « Trouvé ») : elle est gagnée.{'\n'}👈 Glisse-la à
           gauche (ou « Passer ») : elle retourne sous le paquet.{'\n'}↩️ Une erreur ? Annule la
           dernière action, ou corrige dans le récap.{'\n'}⏰ Chrono écoulé sur une carte ? Elle
-          retourne dans le paquet, qui est remélangé avant le tour suivant.{'\n'}⚡ Paquet vidé
-          avant la fin du chrono ? Ton équipe commence la manche suivante, avec un chrono complet.
+          apparaît dans le récap : marque-la « Trouvée » si la bonne réponse a été donnée à temps.
+          Sinon, elle retourne dans le paquet, remélangé avant le tour suivant.{'\n'}🔁 Paquet vidé ?
+          La manche suivante commence avec l’équipe suivante.
+        </Muted>
+      </Card>
+
+      <Card>
+        <Text style={styles.roundTitle}>🗂️ Catégories</Text>
+        <Muted>
+          En créant la partie, choisis tes catégories et leurs sous-catégories (acteurs, sportifs,
+          capitales, jeux vidéo…), ou active le 🎲 mode aléatoire pour piocher dans toutes.
         </Muted>
       </Card>
 
