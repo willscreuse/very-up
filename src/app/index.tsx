@@ -44,7 +44,9 @@ export default function Home() {
             />
           </Pressable>
         </Animated.View>
-        {showsUpdateLink && showVersion && <AppVersion />}
+        {showsUpdateLink && (
+          <AppVersion visible={showVersion} onClose={() => setShowVersion(false)} />
+        )}
         <Animated.Text entering={ZoomIn.delay(120).springify().damping(12)} style={styles.logo}>
           Very <Text style={styles.logoAccent}>Up</Text>
         </Animated.Text>
