@@ -35,7 +35,7 @@ Les cartes devinées en manche 1 reviennent en manche 2 et 3. Retenez bien vos d
   - 🎮 **Culture internet** : jeux vidéo, animés & mangas
   - 🦒 Animaux, 👩‍🚒 Métiers, 🧸 Objets, 🍕 Cuisine, 🎈 Enfants, 🎉 Soirée (16+)
 - 🗂️ **Page « Catégories »** pour choisir les catégories et sous-catégories d'une partie
-- 🎲 **Mode aléatoire** : pioche au hasard dans toutes les catégories
+- 🎲 **Mode aléatoire** : pioche au hasard dans toutes les catégories, sauf Soirée (16+)
 - 📅 **Choix des époques** pour les Célébrités, les Personnages et le Divertissement, pour adapter
   les cartes à la culture de chacun (avant 1900 → depuis 2015)
 - ✍️ **Cartes écrites par les joueurs** : chacun écrit ses cartes en secret avant la partie et

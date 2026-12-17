@@ -134,11 +134,11 @@ describe('construction de la pioche', () => {
     expect(packById('films')!.id).toBe('divertissement');
   });
 
-  it('le mode aléatoire pioche dans toutes les catégories, sans filtre d’époque', () => {
+  it('le mode aléatoire pioche dans toutes les catégories sauf Soirée (16+), sans filtre d’époque', () => {
     const { selection, eras } = effectiveSelection({ randomMode: true, packIds: ['animaux'], packEras: { celebrites: [0, 0] } });
-    expect(selection).toEqual(ALL_KEYS);
     expect(eras).toEqual({});
-    expect(selectedPacks(selection)).toEqual(PACKS);
+    expect(selectedPacks(selection).map((p) => p.id)).toEqual(PACKS.map((p) => p.id).filter((id) => id !== 'soiree'));
+    expect(selection).toEqual(ALL_KEYS.filter((k) => k !== 'soiree'));
   });
 });
 

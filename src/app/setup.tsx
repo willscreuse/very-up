@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, ChipGroup, Muted, Screen, Title } from '@/components/ui';
-import { buildPool, effectiveSelection, PACKS, selectedPacks } from '@/data/packs';
+import { buildPool, effectiveSelection, RANDOM_PACKS, selectedPacks } from '@/data/packs';
 import type { Settings, Team } from '@/game/types';
 import { useCustomCards } from '@/store/customCardsStore';
 import { feedback } from '@/services/feedback';
@@ -181,7 +181,9 @@ export default function Setup() {
           <Text style={styles.optionEmoji}>🎲</Text>
           <View style={styles.flex}>
             <Text style={styles.optionTitle}>Mode aléatoire</Text>
-            <Text style={styles.optionHint}>Pioche au hasard dans toutes les catégories.</Text>
+            <Text style={styles.optionHint}>
+              Pioche au hasard dans toutes les catégories, sauf Soirée (16+).
+            </Text>
           </View>
           <View style={[styles.switch, draft.randomMode && styles.switchOn]}>
             <View style={[styles.knob, draft.randomMode && styles.knobOn]} />
@@ -190,8 +192,8 @@ export default function Setup() {
 
         {draft.randomMode ? (
           <Muted>
-            🎲 Les cartes seront tirées dans les {PACKS.length} catégories, toutes époques
-            confondues.
+            🎲 Les cartes seront tirées dans {RANDOM_PACKS.length} catégories, toutes époques
+            confondues. Soirée (16+) n’en fait pas partie.
           </Muted>
         ) : (
           <Pressable

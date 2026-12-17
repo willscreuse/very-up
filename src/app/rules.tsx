@@ -45,7 +45,7 @@ export default function Rules() {
         <Text style={styles.roundTitle}>🗂️ Catégories</Text>
         <Muted>
           En créant la partie, choisis tes catégories et leurs sous-catégories (acteurs, sportifs,
-          capitales, jeux vidéo…), ou active le 🎲 mode aléatoire pour piocher dans toutes.
+          capitales, jeux vidéo…), ou active le 🎲 mode aléatoire pour piocher dans toutes (sauf Soirée, réservée aux 16+).
         </Muted>
       </Card>
 

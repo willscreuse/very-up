@@ -53,6 +53,13 @@ export const PACKS: Pack[] = [
 export const ALL_GROUPS: PackGroup[] = PACKS.flatMap(packGroups);
 export const ALL_KEYS: string[] = ALL_GROUPS.map((g) => g.key);
 
+/** Catégories réservées aux adultes : jamais tirées en mode aléatoire. */
+const isAdult = (pack: Pack) => pack.badge === '16+';
+
+/** Catégories du mode aléatoire : toutes, sauf celles réservées aux adultes. */
+export const RANDOM_PACKS: Pack[] = PACKS.filter((p) => !isAdult(p));
+export const RANDOM_KEYS: string[] = RANDOM_PACKS.flatMap(packGroups).map((g) => g.key);
+
 /** Sélection par défaut : Célébrités, Personnages et Divertissement en entier. */
 export const DEFAULT_SELECTION: string[] = ALL_GROUPS.filter((g) =>
   ['celebrites', 'personnages', 'divertissement'].includes(g.pack.id),
@@ -159,14 +166,14 @@ export function buildPool(
 }
 
 /**
- * Sélection réellement jouée : tout, en mode aléatoire (sans filtre d'époque),
- * sinon les catégories cochées.
+ * Sélection réellement jouée : en mode aléatoire, toutes les catégories sauf
+ * Soirée (16+), sans filtre d'époque ; sinon les catégories cochées.
  */
 export function effectiveSelection(settings: Pick<Settings, 'packIds' | 'packEras' | 'randomMode'>): {
   selection: string[];
   eras: PackEras;
 } {
-  if (settings.randomMode) return { selection: ALL_KEYS, eras: {} };
+  if (settings.randomMode) return { selection: RANDOM_KEYS, eras: {} };
   return {
     selection: normalizeSelection(settings.packIds ?? DEFAULT_SELECTION),
     eras: normalizeEras(settings.packEras),
