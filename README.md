@@ -90,7 +90,9 @@ cartes.
 > (ni Internet, ni stockage, ni micro) et fonctionne entièrement hors ligne.
 
 Pour mettre à jour, installez simplement la nouvelle version par-dessus l'ancienne : vos parties
-sauvegardées et vos cartes créées sont conservées.
+sauvegardées et vos cartes créées sont conservées. Pour savoir s'il en existe une, **touchez le
+logo** sur l'écran d'accueil : l'app affiche sa version et un bouton **« Vérifier les mises à
+jour »** qui ouvre la page de la dernière version dans le navigateur.
 
 > Les cartes créées par les joueurs sont enregistrées sur l'appareil où elles ont été écrites :
 > elles ne sont pas partagées entre deux téléphones, ni entre l'app Android et la version web.
